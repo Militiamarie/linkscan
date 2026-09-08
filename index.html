@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0f14" />
+  <title>LinkScan — QR + Barcode</title>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b0f14; --card: #141b24; --card2: #1b2430; --line: #2a3544;
+      --text: #e8eef6; --muted: #8b9bb0; --green: #00d54b; --violet: #8b7cff; --gold: #f5c14a;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { background: var(--bg); color: var(--text); font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; min-height: 100%; }
+    body { padding: 20px 16px 40px; max-width: 480px; margin: 0 auto; }
+    header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+    .brand { display: flex; gap: 10px; align-items: center; }
+    .logo { width: 40px; height: 40px; border-radius: 12px; background: linear-gradient(135deg, var(--green), var(--violet)); display: grid; place-items: center; font-weight: 800; }
+    h1 { font-size: 18px; }
+    .sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 16px; margin-bottom: 14px; }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    input { width: 100%; background: var(--card2); border: 1px solid var(--line); color: var(--text); border-radius: 12px; padding: 12px; font-size: 16px; outline: none; }
+    button { border: 0; cursor: pointer; font-weight: 700; border-radius: 12px; padding: 12px 14px; font-size: 15px; }
+    .btn-green { background: var(--green); color: #04210d; width: 100%; }
+    .btn-ghost { background: transparent; color: var(--text); border: 1px solid var(--line); width: 100%; }
+    .btn-violet { background: var(--violet); color: white; width: 100%; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    #reader { width: 100%; border-radius: 14px; overflow: hidden; background: #000; }
+    #reader video { width: 100% !important; border-radius: 14px; }
+    .hidden { display: none !important; }
+    .pill { display: inline-flex; font-size: 11px; padding: 4px 8px; border-radius: 999px; background: var(--card2); color: var(--muted); border: 1px solid var(--line); }
+    .pill.nft { color: var(--violet); }
+    .pill.cash { color: var(--green); }
+    .pill.other { color: var(--gold); }
+    .pill.barcode { color: #7dd3fc; }
+    .result-url { word-break: break-all; font-size: 13px; color: var(--muted); background: var(--card2); padding: 10px; border-radius: 10px; margin: 10px 0; }
+    #receive-qr, #receive-barcode { display: grid; place-items: center; padding: 12px; background: white; border-radius: 14px; }
+    #receive-barcode { margin-top: 10px; }
+    #receive-barcode svg { max-width: 100%; }
+    .notice { font-size: 12px; color: var(--muted); line-height: 1.45; margin-top: 10px; }
+    .history-item { display: flex; justify-content: space-between; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+    .warn { background: #2a1518; border: 1px solid #5a242c; color: #ffb4bb; font-size: 12px; padding: 10px 12px; border-radius: 12px; margin-bottom: 14px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">LS</div>
+      <div>
+        <h1>LinkScan</h1>
+        <div class="sub">QR + barcode · NFT · Cash App</div>
+      </div>
+    </div>
+    <span class="pill">prototype</span>
+  </header>
+  <div class="warn">This scanner never logs into Cash App or an NFT wallet and cannot send money by itself. You confirm every transfer in the official app.</div>
+  <div class="card">
+    <label>Your Cash App $cashtag (for receiving)</label>
+    <input id="cashtag" placeholder="$yourcashtag" autocomplete="off" />
+    <div style="margin-top:10px"><input id="amount" type="number" min="1" step="1" placeholder="Optional amount (USD)" /></div>
+    <div class="grid2" style="margin-top:10px">
+      <button class="btn-green" id="showReceive">Show QR</button>
+      <button class="btn-ghost" id="showBarcode">Show barcode</button>
+    </div>
+    <button class="btn-ghost" id="openMyCash" style="margin-top:10px">Open Cash App</button>
+    <div id="receiveBox" class="hidden" style="margin-top:14px">
+      <div id="receive-qr"></div>
+      <div id="receive-barcode" class="hidden"><svg id="barcodeSvg"></svg></div>
+      <p class="notice" id="receiveNote"></p>
+    </div>
+  </div>
+  <div class="card">
+    <div class="grid2">
+      <button class="btn-violet" id="startScan">Start scanner</button>
+      <button class="btn-ghost" id="stopScan">Stop</button>
+    </div>
+    <div id="reader" style="margin-top:12px"></div>
+    <p class="notice">Scans QR codes and 1D barcodes: UPC-A, UPC-E, EAN-13, EAN-8, Code 128, Code 39, ITF, Codabar.</p>
+  </div>
+  <div class="card hidden" id="resultCard">
+    <span class="pill" id="resultType">result</span>
+    <h2 id="resultTitle" style="margin:10px 0 4px; font-size:18px;"></h2>
+    <div class="result-url" id="resultUrl"></div>
+    <div class="grid2">
+      <button class="btn-green" id="openResult">Open / search</button>
+      <button class="btn-ghost" id="copyResult">Copy</button>
+    </div>
+  </div>
+  <div class="card">
+    <label>Manual lookup</label>
+    <input id="manual" placeholder="Paste URL, cashtag, or barcode digits" />
+    <button class="btn-ghost" id="parseManual" style="margin-top:10px">Analyze</button>
+  </div>
+  <div class="card">
+    <label>Recent scans (this device only)</label>
+    <div id="history">No scans yet.</div>
+  </div>
+  <p class="notice">Cash App still uses QR / cash.app links. Product barcodes show the scanned number so you can copy or search them.</p>
+  <script>
+    const cashtagEl = document.getElementById('cashtag');
+    const amountEl = document.getElementById('amount');
+    const receiveBox = document.getElementById('receiveBox');
+    const receiveNote = document.getElementById('receiveNote');
+    const historyEl = document.getElementById('history');
+    const resultCard = document.getElementById('resultCard');
+    const receiveQr = document.getElementById('receive-qr');
+    const receiveBarcode = document.getElementById('receive-barcode');
+    cashtagEl.value = localStorage.getItem('linkscan_cashtag') || '';
+    let html5QrCode = null;
+    let lastQr = null;
+    const BARCODE_FORMATS = [
+      Html5QrcodeSupportedFormats.QR_CODE,
+      Html5QrcodeSupportedFormats.UPC_A,
+      Html5QrcodeSupportedFormats.UPC_E,
+      Html5QrcodeSupportedFormats.EAN_13,
+      Html5QrcodeSupportedFormats.EAN_8,
+      Html5QrcodeSupportedFormats.CODE_128,
+      Html5QrcodeSupportedFormats.CODE_39,
+      Html5QrcodeSupportedFormats.ITF,
+      Html5QrcodeSupportedFormats.CODABAR
+    ];
+    function normalizeCashtag(raw) { return (raw || '').trim().replace(/^\$+/, '').replace(/\s+/g, ''); }
+    function cashUrl(tag, amount) {
+      const t = normalizeCashtag(tag);
+      if (!t) return null;
+      return amount ? 'https://cash.app/$' + t + '/' + encodeURIComponent(amount) : 'https://cash.app/$' + t;
+    }
+    function looksLikeBarcode(text) {
+      const t = (text || '').trim();
+      return /^\d{6,14}$/.test(t) || (/^[A-Z0-9\-\.\/\+\$\%\s]{4,48}$/i.test(t) && !/^https?:/i.test(t) && t.indexOf('.') === -1);
+    }
+    function classify(text) {
+      const t = (text || '').trim();
+      const lower = t.toLowerCase();
+      if (/cash\.app\//i.test(lower) || /^\$[a-z0-9_]+$/i.test(t)) {
+        return { kind: 'cash', title: 'Cash App payment link', url: t.startsWith('$') ? cashUrl(t) : t };
+      }
+      if (/opensea\.io|magiceden\.io|blur\.io|rarible\.com|etherscan\.io|polygonscan\.com|solscan\.io|zora\.co|foundation\.app|nft|0x[a-f0-9]{40}/i.test(lower)) {
+        let url = t;
+        if (/^0x[a-f0-9]{40}$/i.test(t)) url = 'https://etherscan.io/address/' + t;
+        return { kind: 'nft', title: 'NFT / blockchain link', url };
+      }
+      if (/^https?:\/\//i.test(t)) return { kind: 'other', title: 'Web link', url: t };
+      if (looksLikeBarcode(t)) {
+        return { kind: 'barcode', title: 'Barcode', url: /^\d{8,14}$/.test(t) ? 'https://www.google.com/search?q=' + encodeURIComponent(t + ' barcode') : t };
+      }
+      return { kind: 'other', title: 'Scanned text', url: t };
+    }
+    function showResult(raw) {
+      const info = classify(raw);
+      resultCard.classList.remove('hidden');
+      const pill = document.getElementById('resultType');
+      const labels = { cash: 'Cash App', nft: 'NFT', barcode: 'Barcode', other: 'Other' };
+      pill.textContent = labels[info.kind] || info.kind;
+      pill.className = 'pill ' + info.kind;
+      document.getElementById('resultTitle').textContent = info.title;
+      document.getElementById('resultUrl').textContent = raw;
+      document.getElementById('openResult').onclick = function () {
+        if (info.url && /^https?:\/\//i.test(info.url)) window.open(info.url, '_blank');
+        else alert('Not a web link — use Copy.');
+      };
+      document.getElementById('copyResult').onclick = async function () {
+        await navigator.clipboard.writeText(raw);
+        document.getElementById('copyResult').textContent = 'Copied';
+        setTimeout(function () { document.getElementById('copyResult').textContent = 'Copy'; }, 1200);
+      };
+      saveHistory({ kind: info.kind, title: info.title, url: info.url, raw: raw });
+    }
+    function saveHistory(info) {
+      const list = JSON.parse(localStorage.getItem('linkscan_history') || '[]');
+      list.unshift(info);
+      localStorage.setItem('linkscan_history', JSON.stringify(list.slice(0, 12)));
+      renderHistory();
+    }
+    function renderHistory() {
+      const list = JSON.parse(localStorage.getItem('linkscan_history') || '[]');
+      if (!list.length) { historyEl.textContent = 'No scans yet.'; return; }
+      historyEl.innerHTML = list.map(function (item) {
+        return '<div class="history-item"><div><div>' + item.title + '</div><div style="color:var(--muted);font-size:11px;word-break:break-all">' + (item.raw || item.url) + '</div></div><span class="pill ' + item.kind + '">' + item.kind + '</span></div>';
+      }).join('');
+    }
+    function requireTag() {
+      const tag = normalizeCashtag(cashtagEl.value);
+      if (!tag) { alert('Enter your $cashtag first.'); return null; }
+      localStorage.setItem('linkscan_cashtag', tag);
+      return tag;
+    }
+    document.getElementById('showReceive').onclick = function () {
+      const tag = requireTag();
+      if (!tag) return;
+      const url = cashUrl(tag, amountEl.value);
+      receiveBox.classList.remove('hidden');
+      receiveQr.classList.remove('hidden');
+      receiveBarcode.classList.add('hidden');
+      receiveQr.innerHTML = '';
+      new QRCode(receiveQr, { text: url, width: 180, height: 180, colorDark: '#000', colorLight: '#fff' });
+      receiveNote.textContent = 'QR opens Cash App for $' + tag + (amountEl.value ? ' · $' + amountEl.value : '') + '.';
+    };
+    document.getElementById('showBarcode').onclick = function () {
+      const tag = requireTag();
+      if (!tag) return;
+      const payload = amountEl.value ? (tag + '/' + amountEl.value) : tag;
+      receiveBox.classList.remove('hidden');
+      receiveQr.classList.add('hidden');
+      receiveBarcode.classList.remove('hidden');
+      JsBarcode('#barcodeSvg', payload, { format: 'CODE128', displayValue: true, fontSize: 16, height: 70, margin: 8 });
+      receiveNote.textContent = 'Code 128 barcode of your cashtag. Cash App itself still prefers the QR.';
+    };
+    document.getElementById('openMyCash').onclick = function () {
+      const tag = requireTag();
+      if (!tag) return;
+      window.open(cashUrl(tag, amountEl.value), '_blank');
+    };
+    document.getElementById('parseManual').onclick = function () {
+      const v = document.getElementById('manual').value.trim();
+      if (v) showResult(v);
+    };
+    async function startScan() {
+      if (!html5QrCode) html5QrCode = new Html5Qrcode('reader');
+      try {
+        await html5QrCode.start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: { width: 280, height: 140 }, formatsToSupport: BARCODE_FORMATS },
+          function (decoded) {
+            if (decoded && decoded !== lastQr) { lastQr = decoded; showResult(decoded); }
+          }
+        );
+      } catch (err) {
+        alert('Camera permission is required to scan.\n\n' + err);
+      }
+    }
+    async function stopScan() {
+      if (html5QrCode) { try { await html5QrCode.stop(); } catch (e) {}
+      }
+    }
+    document.getElementById('startScan').onclick = startScan;
+    document.getElementById('stopScan').onclick = stopScan;
+    renderHistory();
+  </script>
+</body>
+</html>
